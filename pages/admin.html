@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel – SmartTech</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif}
+    body{background:var(--off-white);margin:0}
+    #loginScreen{min-height:100vh;background:var(--navy);display:flex;align-items:center;justify-content:center;padding:1rem}
+    .lcard{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:2.5rem;width:100%;max-width:380px}
+    .lcard h2{color:white;text-align:center;font-size:1.4rem;margin-bottom:0.3rem}
+    .lcard .sub{color:rgba(255,255,255,0.4);text-align:center;font-size:0.85rem;margin-bottom:2rem}
+    .lcard label{display:block;color:rgba(255,255,255,0.55);font-size:0.8rem;font-weight:600;margin-bottom:0.35rem}
+    .lcard input{width:100%;padding:0.7rem 0.9rem;background:rgba(255,255,255,0.07);border:1.5px solid rgba(255,255,255,0.1);border-radius:8px;color:white;font-size:0.9rem;outline:none;margin-bottom:1rem;box-sizing:border-box}
+    .lcard input:focus{border-color:var(--accent)}
+    .lcard input::placeholder{color:rgba(255,255,255,0.3)}
+    .lerr{color:#f87171;font-size:0.82rem;margin-bottom:0.75rem;display:none}
+    #app{display:none;min-height:100vh}
+    .sidebar{width:220px;min-height:100vh;background:var(--navy);position:fixed;top:0;left:0;bottom:0;display:flex;flex-direction:column;padding:1.5rem 1rem;z-index:50}
+    .slogo{display:flex;align-items:center;gap:0.6rem;color:white;font-weight:700;font-size:1.1rem;margin-bottom:2rem;padding:0 0.5rem}
+    .slogo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--blue),var(--accent));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1rem}
+    .nitem{display:flex;align-items:center;gap:0.65rem;padding:0.7rem 0.85rem;border-radius:8px;color:rgba(255,255,255,0.55);font-size:0.88rem;font-weight:500;cursor:pointer;transition:all 0.2s;margin-bottom:0.2rem;border:none;background:none;width:100%;text-align:left}
+    .nitem:hover{background:rgba(255,255,255,0.08);color:white}
+    .nitem.active{background:var(--blue);color:white}
+    .sbottom{margin-top:auto}
+    .main{margin-left:220px;min-height:100vh}
+    .topbar{background:white;border-bottom:1px solid var(--gray-100);padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:40}
+    .topbar h2{font-size:1.15rem;font-weight:700;color:var(--navy)}
+    .pg{padding:2rem;display:none}
+    .pg.active{display:block}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem;margin-bottom:2rem}
+    .stat{background:white;border:1px solid var(--gray-100);border-radius:12px;padding:1.4rem;box-shadow:0 1px 4px rgba(0,0,0,0.04)}
+    .stat-icon{font-size:1.4rem;margin-bottom:0.5rem}
+    .stat-num{font-size:1.9rem;font-weight:800;color:var(--navy);line-height:1}
+    .stat-lbl{font-size:0.78rem;color:var(--gray-400);margin-top:0.25rem}
+    .card{background:white;border:1px solid var(--gray-100);border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.04);margin-bottom:1.5rem}
+    .card-head{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;border-bottom:1px solid var(--gray-100)}
+    .card-head h3{font-size:0.95rem;font-weight:700;color:var(--navy)}
+    table{width:100%;border-collapse:collapse}
+    th{background:var(--off-white);font-size:0.73rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--gray-600);padding:0.75rem 1rem;text-align:left;border-bottom:1px solid var(--gray-100)}
+    td{padding:0.85rem 1rem;border-bottom:1px solid var(--gray-100);font-size:0.86rem;color:var(--navy);vertical-align:middle}
+    tr:last-child td{border-bottom:none}
+    tr:hover td{background:var(--off-white)}
+    .timg{width:60px;height:45px;border-radius:6px;object-fit:cover}
+    .timg-ph{width:60px;height:45px;border-radius:6px;background:var(--gray-100);display:flex;align-items:center;justify-content:center;font-size:1.5rem}
+    .badge{display:inline-block;font-size:0.7rem;font-weight:700;padding:0.2rem 0.55rem;border-radius:50px}
+    .badge-A{background:rgba(16,185,129,0.12);color:#059669}
+    .badge-B{background:rgba(245,158,11,0.12);color:#d97706}
+    .badge-C{background:rgba(239,68,68,0.12);color:#dc2626}
+    .bedit{background:rgba(21,101,192,0.08);color:var(--blue);border:1px solid rgba(21,101,192,0.2);padding:0.28rem 0.65rem;border-radius:6px;font-size:0.77rem;font-weight:600;cursor:pointer;transition:all 0.2s}
+    .bedit:hover{background:var(--blue);color:white}
+    .bdel{background:rgba(239,68,68,0.08);color:#dc2626;border:1px solid rgba(239,68,68,0.2);padding:0.28rem 0.65rem;border-radius:6px;font-size:0.77rem;font-weight:600;cursor:pointer;margin-left:0.3rem;transition:all 0.2s}
+    .bdel:hover{background:#dc2626;color:white}
+    .fwrap{padding:1.5rem;max-width:720px}
+    .frow{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+    .ffull{grid-column:1/-1}
+    .fg{margin-bottom:1rem}
+    .fg label{display:block;font-size:0.8rem;font-weight:600;color:var(--navy);margin-bottom:0.35rem}
+    .fg input,.fg select,.fg textarea{width:100%;padding:0.65rem 0.85rem;border:1.5px solid var(--gray-200);border-radius:8px;font-family:inherit;font-size:0.88rem;color:var(--navy);background:white;outline:none;transition:border 0.2s;box-sizing:border-box}
+    .fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(21,101,192,0.08)}
+    .fg textarea{resize:vertical}
+    .uarea{border:2px dashed var(--gray-200);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:all 0.2s;background:var(--off-white);position:relative}
+    .uarea:hover,.uarea.drag{border-color:var(--blue);background:rgba(21,101,192,0.04)}
+    .uarea input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+    .uarea .uicon{font-size:2.5rem;margin-bottom:0.5rem}
+    .uarea p{color:var(--gray-600);font-size:0.88rem;margin:0}
+    .uarea .uhint{font-size:0.75rem;color:var(--gray-400);margin-top:0.25rem}
+    .ipreview{width:100%;max-height:200px;object-fit:contain;border-radius:8px;margin-top:0.75rem;display:none;border:1px solid var(--gray-200)}
+    .uprog{display:none;margin-top:0.75rem}
+    .pbar{height:6px;background:var(--gray-100);border-radius:50px;overflow:hidden}
+    .pfill{height:100%;background:var(--blue);border-radius:50px;transition:width 0.3s;width:0%}
+    .ptxt{font-size:0.78rem;color:var(--gray-600);margin-top:0.3rem}
+    .alert{padding:0.75rem 1rem;border-radius:8px;font-size:0.87rem;font-weight:600;margin-bottom:1rem;display:none}
+    .asuccess{background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);color:#059669}
+    .aerror{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#dc2626}
+    .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:100;display:none;align-items:center;justify-content:center;padding:1rem}
+    .modal-bg.open{display:flex}
+    .mbox{background:white;border-radius:16px;padding:2rem;width:100%;max-width:560px;max-height:90vh;overflow-y:auto}
+    .mbox h3{color:var(--navy);margin-bottom:1.5rem;font-size:1.05rem;font-weight:700}
+    .mclose{float:right;background:var(--gray-100);border:none;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:0.9rem}
+    .mclose:hover{background:var(--gray-200)}
+    .loading{text-align:center;padding:3rem;color:var(--gray-400);font-size:0.9rem}
+    @media(max-width:768px){.sidebar{display:none}.main{margin-left:0}.stats{grid-template-columns:1fr 1fr}.frow{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="lcard">
+    <div style="text-align:center;margin-bottom:1.25rem">
+      <div style="width:52px;height:52px;background:linear-gradient(135deg,var(--blue),var(--accent));border-radius:14px;display:inline-flex;align-items:center;justify-content:center;font-size:1.5rem">💻</div>
+    </div>
+    <h2>SmartTech Admin</h2>
+    <p class="sub">Sign in to manage your catalogue</p>
+    <div class="lerr" id="lerr">❌ Incorrect username or password</div>
+    <label>Username</label>
+    <input type="text" id="luser" value="admin" placeholder="admin">
+    <label>Password</label>
+    <input type="password" id="lpass" value="smarttech123" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="doLogin()">Sign In →</button>
+    <p style="color:rgba(255,255,255,0.2);text-align:center;font-size:0.73rem;margin-top:1.25rem">Default: admin / smarttech123</p>
+    <p style="text-align:center;margin-top:0.5rem"><a href="../index.html" style="color:var(--accent);font-size:0.78rem">← Back to Website</a></p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="sidebar">
+    <div class="slogo"><div class="slogo-icon">💻</div>SmartTech</div>
+    <button class="nitem active" id="nav-dashboard" onclick="goTo('dashboard')">📊 Dashboard</button>
+    <button class="nitem" id="nav-laptops" onclick="goTo('laptops')">💻 All Laptops</button>
+    <button class="nitem" id="nav-add" onclick="goTo('add')">➕ Add Laptop</button>
+    <div class="sbottom">
+      <a href="../index.html" target="_blank" style="text-decoration:none"><button class="nitem">🌐 View Website</button></a>
+      <button class="nitem" onclick="doLogout()" style="color:rgba(239,68,68,0.6)">🚪 Logout</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <h2 id="ptitle">Dashboard</h2>
+      <div style="display:flex;align-items:center;gap:0.75rem">
+        <span style="background:var(--off-white);border:1px solid var(--gray-200);border-radius:50px;padding:0.3rem 0.85rem;font-size:0.78rem;color:var(--gray-600)">👤 Admin</span>
+        <button class="btn btn-primary btn-sm" onclick="goTo('add')">+ Add Laptop</button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="pg active" id="pg-dashboard">
+      <div class="stats">
+        <div class="stat"><div class="stat-icon">💻</div><div class="stat-num" id="stTotal">—</div><div class="stat-lbl">Total Laptops</div></div>
+        <div class="stat"><div class="stat-icon">⭐</div><div class="stat-num">4.8</div><div class="stat-lbl">Avg. Rating</div></div>
+        <div class="stat"><div class="stat-icon">🛡️</div><div class="stat-num" style="font-size:1.1rem;margin-top:0.4rem">6 Months</div><div class="stat-lbl">Warranty — All</div></div>
+        <div class="stat"><div class="stat-icon">📞</div><div class="stat-num" style="font-size:0.95rem;margin-top:0.4rem">9445883798</div><div class="stat-lbl">WhatsApp</div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Recent Laptops</h3><button class="btn btn-outline-dark btn-sm" onclick="goTo('laptops')">View All</button></div>
+        <div id="dashWrap"><div class="loading">⏳ Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- ALL LAPTOPS -->
+    <div class="pg" id="pg-laptops">
+      <div class="card">
+        <div class="card-head">
+          <h3>All Laptops <span id="lcBadge" style="color:var(--gray-400);font-weight:400"></span></h3>
+          <button class="btn btn-primary btn-sm" onclick="goTo('add')">+ Add New</button>
+        </div>
+        <div id="ltWrap"><div class="loading">⏳ Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- ADD LAPTOP -->
+    <div class="pg" id="pg-add">
+      <div class="card" style="max-width:720px">
+        <div class="card-head"><h3 id="ftitle">➕ Add New Laptop</h3></div>
+        <div class="fwrap">
+          <div class="alert asuccess" id="fsuccess">✅ Laptop saved successfully!</div>
+          <div class="alert aerror" id="ferror">❌ Something went wrong.</div>
+          <form id="laptopForm" onsubmit="saveLaptop(event)">
+            <input type="hidden" id="editId">
+            <input type="hidden" id="imgUrl">
+
+            <!-- IMAGE UPLOAD SECTION -->
+            <div class="fg ffull">
+              <label>📸 Laptop Photo</label>
+              <div class="uarea" id="uarea">
+                <input type="file" id="imgFile" accept="image/*" onchange="onFileSelect(event)">
+                <div class="uicon">📷</div>
+                <p><strong>Click to upload</strong> or drag & drop photo here</p>
+                <p class="uhint">JPG, PNG, WEBP — Max 5MB — Photo will be stored in cloud</p>
+              </div>
+              <img class="ipreview" id="ipreview" alt="Preview">
+              <div class="uprog" id="uprog">
+                <div class="pbar"><div class="pfill" id="pfill"></div></div>
+                <p class="ptxt" id="ptxt">Uploading to cloud...</p>
+              </div>
+              <div style="margin-top:0.75rem">
+                <label style="font-size:0.78rem;color:var(--gray-500)">Or paste an image URL (from ImgBB, Cloudinary etc.):</label>
+                <input type="url" id="manualUrl" placeholder="https://i.ibb.co/xxx/laptop.jpg" style="margin-top:0.3rem" oninput="onManualUrl(this.value)">
+              </div>
+            </div>
+
+            <div class="frow">
+              <div class="fg">
+                <label>Brand *</label>
+                <select id="fBrand" required>
+                  <option value="">Select Brand</option>
+                  <option>Dell</option><option>HP</option><option>Lenovo</option><option>Apple</option>
+                  <option>Asus</option><option>Acer</option><option>Samsung</option><option>MSI</option>
+                </select>
+              </div>
+              <div class="fg">
+                <label>Model Name *</label>
+                <input type="text" id="fModel" placeholder="e.g. EliteBook 840 G5" required>
+              </div>
+              <div class="fg ffull">
+                <label>Processor *</label>
+                <input type="text" id="fProcessor" placeholder="e.g. Intel Core i5-8250U @ 1.6GHz" required>
+              </div>
+              <div class="fg">
+                <label>RAM *</label>
+                <select id="fRam" required>
+                  <option value="">Select</option>
+                  <option>4GB</option><option>8GB</option><option>16GB</option><option>32GB</option>
+                </select>
+              </div>
+              <div class="fg">
+                <label>Storage *</label>
+                <input type="text" id="fStorage" placeholder="256GB SSD" required>
+              </div>
+              <div class="fg">
+                <label>Screen Size</label>
+                <input type="text" id="fScreen" placeholder='14"'>
+              </div>
+              <div class="fg">
+                <label>Condition Grade *</label>
+                <select id="fGrade" required>
+                  <option value="">Select</option>
+                  <option value="A">Grade A – Excellent (Like New)</option>
+                  <option value="B">Grade B – Good (Minor marks)</option>
+                  <option value="C">Grade C – Fair (Visible wear)</option>
+                </select>
+              </div>
+              <div class="fg">
+                <label>Selling Price (₹) *</label>
+                <input type="number" id="fPrice" placeholder="18999" min="1000" required>
+              </div>
+              <div class="fg">
+                <label>Original MRP (₹) *</label>
+                <input type="number" id="fOldPrice" placeholder="30000" min="1000" required>
+              </div>
+              <div class="fg">
+                <label>Operating System</label>
+                <select id="fOS">
+                  <option>Windows 10 Pro</option><option>Windows 10 Home</option>
+                  <option>Windows 11 Home</option><option>Windows 11 Pro</option>
+                  <option>macOS</option><option>No OS</option>
+                </select>
+              </div>
+              <div class="fg ffull">
+                <label>Battery Info</label>
+                <input type="text" id="fBattery" placeholder="e.g. 80% health, 4-5 hours backup">
+              </div>
+              <div class="fg ffull">
+                <label>Additional Notes</label>
+                <textarea id="fNotes" rows="2" placeholder="Any extra info about this laptop..."></textarea>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:0.75rem;margin-top:0.5rem;flex-wrap:wrap">
+              <button type="submit" class="btn btn-primary" id="sbtn">✅ Save Laptop</button>
+              <button type="button" class="btn btn-outline-dark" onclick="resetForm()">Clear Form</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-bg" id="editModal">
+  <div class="mbox">
+    <button class="mclose" onclick="closeEdit()">✕</button>
+    <h3>✏️ Edit Laptop</h3>
+    <div class="frow">
+      <div class="fg"><label>Brand</label>
+        <select id="eBrand"><option>Dell</option><option>HP</option><option>Lenovo</option><option>Apple</option><option>Asus</option><option>Acer</option></select></div>
+      <div class="fg"><label>Model</label><input type="text" id="eModel"></div>
+      <div class="fg ffull"><label>Processor</label><input type="text" id="eProcessor"></div>
+      <div class="fg"><label>RAM</label>
+        <select id="eRam"><option>4GB</option><option>8GB</option><option>16GB</option><option>32GB</option></select></div>
+      <div class="fg"><label>Storage</label><input type="text" id="eStorage"></div>
+      <div class="fg"><label>Selling Price (₹)</label><input type="number" id="ePrice"></div>
+      <div class="fg"><label>Original MRP (₹)</label><input type="number" id="eOldPrice"></div>
+      <div class="fg"><label>Grade</label>
+        <select id="eGrade"><option value="A">Grade A – Excellent</option><option value="B">Grade B – Good</option><option value="C">Grade C – Fair</option></select></div>
+      <div class="fg ffull"><label>Image URL (paste new URL to change photo)</label>
+        <input type="text" id="eImgUrl" placeholder="https://..."></div>
+    </div>
+    <div style="display:flex;gap:0.75rem;margin-top:1rem">
+      <button class="btn btn-primary" onclick="saveEdit()">💾 Save Changes</button>
+      <button class="btn btn-outline-dark" onclick="closeEdit()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const SURL   = 'https://oizzuzgiixqruboibazq.supabase.co';
+const SKEY   = 'sb_publishable_9o5UhRBZlHOh3Nv8EGR9ew_P4GI-Uef';
+const BUCKET = 'laptop-images';
+const sb     = supabase.createClient(SURL, SKEY);
+
+let allData   = [];
+let editingId = null;
+let selFile   = null;
+
+// TOAST
+function showToast(msg, type='') {
+  let t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.borderLeftColor = type==='error'?'#ef4444':type==='success'?'#10b981':'var(--accent)';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+// LOGIN
+function doLogin() {
+  if (document.getElementById('luser').value==='admin' && document.getElementById('lpass').value==='smarttech123') {
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('app').style.display='block';
+    loadAll();
+  } else {
+    document.getElementById('lerr').style.display='block';
+  }
+}
+function doLogout() {
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('app').style.display='none';
+}
+
+// NAVIGATION
+function goTo(pg) {
+  document.querySelectorAll('.pg').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nitem').forEach(n=>n.classList.remove('active'));
+  document.getElementById('pg-'+pg).classList.add('active');
+  document.getElementById('nav-'+pg)?.classList.add('active');
+  document.getElementById('ptitle').textContent = {dashboard:'Dashboard',laptops:'All Laptops',add:'Add Laptop'}[pg]||pg;
+  if (pg==='dashboard') renderDash();
+  if (pg==='laptops') renderTable();
+  if (pg==='add') { resetForm(); document.getElementById('ftitle').textContent='➕ Add New Laptop'; }
+}
+
+// LOAD
+async function loadAll() {
+  const {data,error} = await sb.from('laptops').select('*').order('id',{ascending:false});
+  if (error) showToast('⚠️ Could not load laptops. Make sure the "laptops" table exists in Supabase.','error');
+  allData = data||[];
+  renderDash();
+  renderTable();
+}
+
+// DASHBOARD
+function renderDash() {
+  document.getElementById('stTotal').textContent = allData.length;
+  const rows = allData.slice(0,6).map(l=>`<tr>
+    <td>${l.image_url?`<img src="${l.image_url}" class="timg" onerror="this.style.display='none'">`:`<div class="timg-ph">💻</div>`}</td>
+    <td><strong>${l.brand} ${l.model}</strong></td>
+    <td style="color:var(--gray-600);font-size:0.82rem">${l.processor.split(' ').slice(0,4).join(' ')}</td>
+    <td>${l.ram}</td>
+    <td style="font-weight:700">₹${parseInt(l.price).toLocaleString('en-IN')}</td>
+    <td><span class="badge badge-${l.grade}">Grade ${l.grade}</span></td>
+  </tr>`).join('');
+  document.getElementById('dashWrap').innerHTML = `<table>
+    <thead><tr><th>Photo</th><th>Laptop</th><th>Processor</th><th>RAM</th><th>Price</th><th>Grade</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan=6 style="text-align:center;color:var(--gray-400);padding:2rem">No laptops yet. Add your first laptop!</td></tr>'}</tbody>
+  </table>`;
+}
+
+// TABLE
+function renderTable() {
+  document.getElementById('lcBadge').textContent=`(${allData.length})`;
+  const rows = allData.map(l=>`<tr>
+    <td>${l.image_url?`<img src="${l.image_url}" class="timg" onerror="this.style.display='none'">`:`<div class="timg-ph">💻</div>`}</td>
+    <td><strong>${l.brand} ${l.model}</strong></td>
+    <td style="font-size:0.82rem;color:var(--gray-600)">${l.processor.split(' ').slice(0,4).join(' ')}</td>
+    <td>${l.ram}</td>
+    <td>${l.storage}</td>
+    <td style="font-weight:700">₹${parseInt(l.price).toLocaleString('en-IN')}</td>
+    <td><span class="badge badge-${l.grade}">Grade ${l.grade}</span></td>
+    <td>
+      <button class="bedit" onclick="openEdit(${l.id})">✏️ Edit</button>
+      <button class="bdel" onclick="delLaptop(${l.id})">🗑 Delete</button>
+    </td>
+  </tr>`).join('');
+  document.getElementById('ltWrap').innerHTML=`<div style="overflow-x:auto"><table>
+    <thead><tr><th>Photo</th><th>Model</th><th>Processor</th><th>RAM</th><th>Storage</th><th>Price</th><th>Grade</th><th>Actions</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan=8 style="text-align:center;color:var(--gray-400);padding:2rem">No laptops yet.</td></tr>'}</tbody>
+  </table></div>`;
+}
+
+// IMAGE SELECT
+function onFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 5*1024*1024) { showToast('Image too large. Max 5MB.','error'); return; }
+  selFile = file;
+  document.getElementById('manualUrl').value='';
+  document.getElementById('imgUrl').value='';
+  const r=new FileReader();
+  r.onload=ev=>{
+    const p=document.getElementById('ipreview');
+    p.src=ev.target.result; p.style.display='block';
+  };
+  r.readAsDataURL(file);
+}
+
+function onManualUrl(url) {
+  document.getElementById('imgUrl').value = url;
+  const p=document.getElementById('ipreview');
+  if (url) { p.src=url; p.style.display='block'; } else { p.style.display='none'; }
+  selFile=null;
+}
+
+async function uploadImg() {
+  if (!selFile) return document.getElementById('imgUrl').value||'';
+  const prog=document.getElementById('uprog');
+  const fill=document.getElementById('pfill');
+  const txt=document.getElementById('ptxt');
+  prog.style.display='block'; fill.style.width='20%'; txt.textContent='Uploading image to cloud...';
+  const ext=selFile.name.split('.').pop();
+  const fname=`laptop_${Date.now()}.${ext}`;
+  const {data,error}=await sb.storage.from(BUCKET).upload(fname,selFile,{cacheControl:'3600',upsert:false});
+  if (error) {
+    prog.style.display='none';
+    showToast('Image upload failed: '+error.message+'. Check bucket name & public access.','error');
+    return '';
+  }
+  fill.style.width='100%'; txt.textContent='✅ Upload complete!';
+  const {data:ud}=sb.storage.from(BUCKET).getPublicUrl(fname);
+  setTimeout(()=>prog.style.display='none',1500);
+  return ud.publicUrl;
+}
+
+// SAVE LAPTOP
+async function saveLaptop(e) {
+  e.preventDefault();
+  const btn=document.getElementById('sbtn');
+  btn.textContent='⏳ Saving...'; btn.disabled=true;
+  document.getElementById('fsuccess').style.display='none';
+  document.getElementById('ferror').style.display='none';
+
+  const imageUrl = await uploadImg();
+
+  const row={
+    brand:    document.getElementById('fBrand').value,
+    model:    document.getElementById('fModel').value,
+    processor:document.getElementById('fProcessor').value,
+    ram:      document.getElementById('fRam').value,
+    storage:  document.getElementById('fStorage').value,
+    screen:   document.getElementById('fScreen').value||'14"',
+    price:    parseInt(document.getElementById('fPrice').value),
+    old_price:parseInt(document.getElementById('fOldPrice').value),
+    grade:    document.getElementById('fGrade').value,
+    condition:{A:'Excellent',B:'Good',C:'Fair'}[document.getElementById('fGrade').value]||'Good',
+    warranty: '6 Months',
+    os:       document.getElementById('fOS').value,
+    battery:  document.getElementById('fBattery').value||'Good',
+    image_url:imageUrl||'',
+  };
+
+  const eid = document.getElementById('editId').value;
+  const res = eid
+    ? await sb.from('laptops').update(row).eq('id',parseInt(eid))
+    : await sb.from('laptops').insert([row]);
+
+  btn.textContent='✅ Save Laptop'; btn.disabled=false;
+
+  if (res.error) {
+    document.getElementById('ferror').textContent='❌ Error: '+res.error.message;
+    document.getElementById('ferror').style.display='block';
+    showToast('Save failed: '+res.error.message,'error');
+  } else {
+    document.getElementById('fsuccess').style.display='block';
+    showToast(eid?'✅ Laptop updated!':'✅ Laptop added!','success');
+    await loadAll();
+    if (!eid) resetForm();
+    setTimeout(()=>document.getElementById('fsuccess').style.display='none',3000);
+  }
+}
+
+function resetForm() {
+  document.getElementById('laptopForm').reset();
+  document.getElementById('editId').value='';
+  document.getElementById('imgUrl').value='';
+  document.getElementById('ipreview').style.display='none';
+  document.getElementById('ipreview').src='';
+  document.getElementById('uprog').style.display='none';
+  document.getElementById('fsuccess').style.display='none';
+  document.getElementById('ferror').style.display='none';
+  document.getElementById('ftitle').textContent='➕ Add New Laptop';
+  selFile=null;
+}
+
+// EDIT
+function openEdit(id) {
+  const l=allData.find(x=>x.id===id); if(!l) return;
+  editingId=id;
+  document.getElementById('eBrand').value=l.brand;
+  document.getElementById('eModel').value=l.model;
+  document.getElementById('eProcessor').value=l.processor;
+  document.getElementById('eRam').value=l.ram;
+  document.getElementById('eStorage').value=l.storage;
+  document.getElementById('ePrice').value=l.price;
+  document.getElementById('eOldPrice').value=l.old_price;
+  document.getElementById('eGrade').value=l.grade;
+  document.getElementById('eImgUrl').value=l.image_url||'';
+  document.getElementById('editModal').classList.add('open');
+}
+function closeEdit(){ document.getElementById('editModal').classList.remove('open'); editingId=null; }
+async function saveEdit(){
+  if(!editingId) return;
+  const u={
+    brand:document.getElementById('eBrand').value,
+    model:document.getElementById('eModel').value,
+    processor:document.getElementById('eProcessor').value,
+    ram:document.getElementById('eRam').value,
+    storage:document.getElementById('eStorage').value,
+    price:parseInt(document.getElementById('ePrice').value),
+    old_price:parseInt(document.getElementById('eOldPrice').value),
+    grade:document.getElementById('eGrade').value,
+    image_url:document.getElementById('eImgUrl').value,
+  };
+  const {error}=await sb.from('laptops').update(u).eq('id',editingId);
+  if(error){ showToast('Update failed: '+error.message,'error'); return; }
+  closeEdit(); showToast('✅ Updated!','success'); await loadAll();
+}
+
+// DELETE
+async function delLaptop(id){
+  const l=allData.find(x=>x.id===id);
+  if(!confirm(`Delete "${l?.brand} ${l?.model}"?`)) return;
+  const {error}=await sb.from('laptops').delete().eq('id',id);
+  if(error){ showToast('Delete failed: '+error.message,'error'); return; }
+  showToast('Laptop deleted.'); await loadAll();
+}
+
+// Drag & drop
+const ua=document.getElementById('uarea');
+ua.addEventListener('dragover',e=>{e.preventDefault();ua.classList.add('drag')});
+ua.addEventListener('dragleave',()=>ua.classList.remove('drag'));
+ua.addEventListener('drop',e=>{
+  e.preventDefault(); ua.classList.remove('drag');
+  const f=e.dataTransfer.files[0];
+  if(f&&f.type.startsWith('image/')) onFileSelect({target:{files:e.dataTransfer.files}});
+});
+document.getElementById('editModal').addEventListener('click',e=>{
+  if(e.target===document.getElementById('editModal')) closeEdit();
+});
+</script>
+</body>
+</html>
